@@ -53,3 +53,4 @@ When you trigger the binding:
 
 ## TODOs
 - Support prompting for `just` job arguments directly from the UI.
+- Investigate using `just --choose --chooser fzf` combined with `--shell zellij --shell-arg run --shell-arg -- --shell-arg just` to fully offload parsing and interactive selection to `just` while maintaining Zellij pane integration.

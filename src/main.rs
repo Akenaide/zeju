@@ -12,11 +12,28 @@ fn main() {
         }
     }
 
-    // 2. Get `just --list` output
+    // 2. Get valid recipe names using `just --summary`
+    let summary_output = Command::new("just")
+        .arg("--summary")
+        .output()
+        .expect("Failed to execute just --summary");
+
+    if !summary_output.status.success() {
+        eprintln!(
+            "Error running `just --summary`: {}",
+            String::from_utf8_lossy(&summary_output.stderr)
+        );
+        std::process::exit(1);
+    }
+
+    let summary_stdout = String::from_utf8_lossy(&summary_output.stdout);
+    let valid_recipes: std::collections::HashSet<&str> = summary_stdout.split_whitespace().collect();
+
+    // 3. Get `just --list` output
     let just_output = Command::new("just")
         .arg("--list")
         .output()
-        .expect("Failed to execute just");
+        .expect("Failed to execute just --list");
 
     if !just_output.status.success() {
         eprintln!(
@@ -28,7 +45,7 @@ fn main() {
 
     let just_stdout = String::from_utf8_lossy(&just_output.stdout);
 
-    // 3. Parse output: Skip "Available recipes:" and format for fzf
+    // 4. Parse output: Skip "Available recipes:" and format for fzf
     let mut recipes = Vec::new();
     let lines = just_stdout.lines().skip(1); // Skip the first line
 
@@ -36,8 +53,16 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        // just --list pads with spaces. We trim starting spaces, so it looks clean in fzf.
-        recipes.push(line.trim_start().to_string());
+
+        let trimmed_line = line.trim_start();
+
+        // Extract the recipe name (the first word)
+        let recipe_name = trimmed_line.split_whitespace().next().unwrap_or("");
+
+        // Only include the line if it starts with a valid recipe name
+        if valid_recipes.contains(recipe_name) {
+            recipes.push(trimmed_line.to_string());
+        }
     }
 
     if recipes.is_empty() {
