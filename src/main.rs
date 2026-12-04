@@ -3,8 +3,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use which::which;
 
+mod provider;
+
 fn main() {
-    let deps = ["zellij", "just", "fzf"];
+    let env = |key: &str| std::env::var(key).ok();
+    let provider = provider::detect(env);
+
+    let deps = ["just", "fzf", provider.binary()];
     for dep in &deps {
         if which(dep).is_err() {
             eprintln!("Error: `{}` is not installed or not in PATH.", dep);
@@ -109,22 +114,45 @@ fn main() {
 
     // TODO: Support passing arguments to `just` jobs.
 
-    let name_arg = format!("just: {}", selected.name);
+    if provider == provider::Provider::Terminal
+        && let Some(message) = provider::fallback_message(env)
+    {
+        eprintln!("{message}");
+    }
 
-    let status = Command::new("zellij")
-        .arg("run")
-        .arg("--name")
-        .arg(&name_arg)
-        .arg("--")
-        .arg("just")
-        .arg("--justfile")
-        .arg(&selected.justfile)
-        .arg(&selected.name)
+    let mut command = provider.run_command(env, &selected.justfile, &selected.name);
+
+    if provider == provider::Provider::Herdr {
+        let split = command
+            .output()
+            .expect("Failed to execute herdr pane split");
+        let stdout = String::from_utf8_lossy(&split.stdout);
+        let Some(pane_id) = split
+            .status
+            .success()
+            .then(|| provider::parse_pane_id(&stdout))
+            .flatten()
+        else {
+            eprintln!(
+                "Failed to split herdr pane: {}",
+                String::from_utf8_lossy(&split.stderr).trim()
+            );
+            std::process::exit(1);
+        };
+        command = provider::herdr_run_command(&pane_id, &selected.justfile, &selected.name);
+    }
+
+    if provider == provider::Provider::Rex {
+        // `rex split` prints the new block id; zeju's caller has no use for it.
+        command.stdout(Stdio::null());
+    }
+
+    let status = command
         .status()
-        .expect("Failed to execute zellij run");
+        .unwrap_or_else(|e| panic!("Failed to execute {}: {e}", provider.binary()));
 
     if !status.success() {
-        eprintln!("Failed to run zellij command.");
+        eprintln!("Failed to run the recipe through {}.", provider.binary());
         std::process::exit(1);
     }
 }

@@ -1,15 +1,25 @@
 # Zeju 🥢
 
-A fast, interactive command launcher combining the power of [Zellij](https://zellij.dev/), [Just](https://github.com/casey/just), and [fzf](https://github.com/junegunn/fzf). 
+A fast, interactive command launcher combining [Just](https://github.com/casey/just) and [fzf](https://github.com/junegunn/fzf) with your terminal's panes.
 
-**Zeju** helps you quickly view and run `just` recipes from within your Zellij session. It pops up an interactive `fzf` menu in a floating pane, lets you fuzzy-find your desired `just` recipe (complete with docstrings), and instantly runs it in a brand new Zellij tiled pane.
+**Zeju** lets you fuzzy-find a `just` recipe (complete with docstrings) and runs it in a new pane of its **provider**: the terminal app or multiplexer it runs in.
+
+| Provider | Detected by | Where the recipe runs |
+|---|---|---|
+| tuios | `TUIOS_ENV=1` | new window split to the right |
+| herdr | `HERDR_PANE_ID` | new pane split to the right |
+| [Zellij](https://zellij.dev/) | `ZELLIJ` | new tiled pane named `just: <recipe>` |
+| Rex | `REX_BLOCK` | new block split to the right |
+
+Providers are checked in that order, so a multiplexer running inside Rex wins.
+With no provider, zeju runs the recipe in the current window and says so on stderr; set `ZEJU_QUIET=1` to silence that message.
 
 ## Requirements
 
 Ensure you have the following installed and in your `$PATH`:
-- `zellij`
 - `just`
 - `fzf`
+- the CLI of your provider (`tuios`, `herdr`, `zellij` or `rex`), if any
 
 ## Installation
 
@@ -23,9 +33,9 @@ Make sure that `~/.cargo/bin` is in your `$PATH`.
 
 ## Usage
 
-Simply run `zeju` in your terminal inside a Zellij session.
+Run `zeju` in any pane of your provider (or in a plain terminal).
 
-### Zellij Integration (Recommended)
+### Zellij keybinding
 
 The best way to use `zeju` is by binding it to a keyboard shortcut in Zellij so it opens in a temporary floating pane.
 
